@@ -203,6 +203,26 @@
 
         </symbol>
 
+        <!-- Series: three volumes in a row, numbered, a bookmark in the middle one. -->
+        <symbol id="art-series" viewBox="0 0 48 48">
+
+            <ellipse fill="#0a0407" fill-opacity="0.3" stroke="none" cx="24" cy="43.5" rx="17" ry="2.2"/>
+
+            <rect x="7" y="10" width="10" height="32" rx="1.6" fill="#6b3448"/>
+            <path d="M7.6 14H16.4M7.6 37.5H16.4" fill="none" stroke="#ddb77c" stroke-width="1"/>
+            <path d="M10.6 22.5V29.5M10.6 22.5L9.6 23.6" fill="none" stroke="#f3dcb3" stroke-width="1.3" stroke-linecap="round"/>
+
+            <rect x="19" y="7" width="10" height="35" rx="1.6" fill="#3c5446"/>
+            <path d="M19.6 11H28.4M19.6 37.5H28.4" fill="none" stroke="#ddb77c" stroke-width="1"/>
+            <path d="M22 23C22 20.8 26 20.8 26 23C26 24.6 22 26.4 22 28.5H26" fill="none" stroke="#f3dcb3" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M25.5 4V12.5L27 11.2L28.5 12.5V4Z" fill="#b8674f"/>
+
+            <rect x="31" y="12" width="10" height="30" rx="1.6" fill="#38466a"/>
+            <path d="M31.6 16H40.4M31.6 37.5H40.4" fill="none" stroke="#ddb77c" stroke-width="1"/>
+            <path d="M34 23.6C34.6 22.4 37.8 22.3 37.8 24.4C37.8 25.6 36.6 26 35.6 26C36.8 26 38.2 26.5 38.2 28C38.2 30.2 34.6 30.2 33.9 28.8" fill="none" stroke="#f3dcb3" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+
+        </symbol>
+
         <symbol id="art-tbr" viewBox="0 0 48 48">
 
             <ellipse fill="#0a0407" fill-opacity="0.3" stroke="none" cx="24" cy="43.5" rx="14" ry="2.2"/>

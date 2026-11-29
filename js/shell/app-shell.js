@@ -40,6 +40,7 @@ const NAV = [
     { id: "home", href: "dashboard.html", label: "Home", art: "art-home" },
     { id: "books", href: "library.html", label: "My Books", art: "art-books" },
     { id: "reading", href: "reading.html", label: "Reading Now", art: "art-reading" },
+    { id: "series", href: "series.html", label: "Series", art: "art-series" },
     { id: "tbr", href: "library.html?status=want_to_read", label: "To Be Read", art: "art-tbr" },
     { id: "community", href: "community.html", label: "Community", art: "art-community" },
     { id: "challenges", href: "challenges.html", label: "Challenges", art: "art-challenge" },
