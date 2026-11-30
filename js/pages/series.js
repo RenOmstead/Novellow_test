@@ -234,6 +234,7 @@ async function fillFromCatalogue() {
         while ((series = allSeries().find((item) => !catalogue.has(item.key)))) {
 
             catalogue.set(series.key, "loading");
+            renderPage();
 
             try {
 
