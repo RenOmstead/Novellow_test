@@ -416,7 +416,9 @@ async function start() {
                         publication_year: result.year,
                         page_count: result.pages,
                         isbn: result.isbn,
-                        genre: result.genre
+                        genre: result.genre,
+                        series: result.series || null,
+                        series_number: result.seriesNumber ?? null
                     },
                     coverUrl: result.coverLarge
                 });

@@ -28,6 +28,7 @@ import { READING_STATUSES } from "../config.js?v=__VERSION__";
 import { spineMarkup, fitSpineTitles, motif } from "./spine.js?v=__VERSION__";
 import { fontPickerMarkup } from "./font-picker.js?v=__VERSION__";
 import { coverMarkup } from "./cover.js?v=__VERSION__";
+import { findSeries } from "./series-lookup.js?v=__VERSION__";
 
 import {
     SPINE_STYLES,
@@ -475,6 +476,11 @@ function editorMarkup(book, shelves, editing) {
                             ${field("Series", input("series", book.series, 'maxlength="200"'))}
                             ${field("Number in series", input("series_number", book.series_number, 'type="number" min="0" step="0.5"'))}
                         </div>
+
+                        <p class="series-lookup">
+                            <button class="text-button" type="button" data-find-series>Look up its series</button>
+                            <span class="series-lookup__note" data-series-note aria-live="polite"></span>
+                        </p>
 
                     </fieldset>
 
@@ -925,6 +931,61 @@ function wireEditor(dialog, form, book, existing, onSaved, offeredCover = null) 
 
 
     form.addEventListener("click", async (event) => {
+
+        // The series and its number, from the catalogue, by the
+        // title and author typed in.
+        const lookUp =
+            event.target.closest("[data-find-series]");
+
+        if (lookUp) {
+
+            const note =
+                form.querySelector("[data-series-note]");
+
+            const title =
+                form.elements.title.value.trim();
+
+            if (!title) {
+                note.textContent = "Fill in the title first.";
+                form.elements.title.focus();
+                return;
+            }
+
+            await withBusy(lookUp, "Looking…", async () => {
+
+                try {
+
+                    const found =
+                        await findSeries({ title, author: form.elements.author.value.trim() });
+
+                    if (!found) {
+                        note.textContent = "The catalogue doesn't know a series for this book. You can type it in.";
+                        return;
+                    }
+
+                    form.elements.series.value = found.name;
+
+                    if (found.number !== null) {
+                        form.elements.series_number.value = found.number;
+                    }
+
+                    form.dataset.dirty = "true";
+                    form.elements.series.dispatchEvent(new Event("input", { bubbles: true }));
+
+                    note.textContent = `Found: ${found.name}${found.number !== null ? `, book ${found.number}` : ""}.`;
+
+                }
+
+                catch (error) {
+                    console.error(error);
+                    note.textContent = "The catalogue couldn't be reached. Try again in a moment.";
+                }
+
+            });
+
+            return;
+
+        }
 
         const quickDate =
             event.target.closest("[data-date-today], [data-date-clear]");

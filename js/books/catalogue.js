@@ -11,6 +11,7 @@
 
    A result:
      { key, source, title, author, year, pages, isbn, genre,
+       series, seriesNumber (when Open Library knows them),
        cover (small, to show), coverLarge (to keep) }
 ========================================================= */
 
@@ -21,7 +22,11 @@ const OPEN_LIBRARY =
     "https://openlibrary.org/search.json";
 
 const OPEN_LIBRARY_FIELDS =
-    "key,title,subtitle,author_name,first_publish_year,number_of_pages_median,isbn,cover_i,subject";
+    "key,title,subtitle,author_name,first_publish_year,number_of_pages_median,isbn,cover_i,subject,series_name,series_position";
+
+// A book's place in its series: "2" or "0.5", not "1-4".
+const seriesPlace = (text) =>
+    /^\d{1,3}(\.\d)?$/.test(String(text ?? "").trim()) ? Number(text) : null;
 
 const GOOGLE_BOOKS =
     "https://www.googleapis.com/books/v1/volumes";
@@ -45,6 +50,8 @@ function fromOpenLibrary(doc) {
         pages: doc.number_of_pages_median || null,
         isbn: doc.isbn?.find((isbn) => isbn.length === 13) || doc.isbn?.[0] || null,
         genre: doc.subject?.find((subject) => subject.length < 24) || null,
+        series: seriesPlace(doc.series_position?.[0]) !== null ? doc.series_name?.[0] || null : null,
+        seriesNumber: seriesPlace(doc.series_position?.[0]),
         cover: doc.cover_i ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg` : null,
         coverLarge: doc.cover_i ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg` : null
     };
@@ -164,7 +171,7 @@ function merge(lists) {
                 return;
             }
 
-            ["author", "year", "pages", "isbn", "genre", "cover", "coverLarge"].forEach((field) => {
+            ["author", "year", "pages", "isbn", "genre", "series", "seriesNumber", "cover", "coverLarge"].forEach((field) => {
                 twin[field] ??= result[field];
             });
 

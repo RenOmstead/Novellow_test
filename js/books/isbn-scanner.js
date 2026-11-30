@@ -91,7 +91,9 @@ export async function lookupIsbn(isbn) {
             publication_year: found.year,
             page_count: found.pages,
             isbn,
-            genre: found.genre
+            genre: found.genre,
+            series: found.series || null,
+            series_number: found.seriesNumber ?? null
         },
         coverUrl: found.coverLarge
     };

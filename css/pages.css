@@ -2357,3 +2357,146 @@
     }
 
 }
+
+/* A book of the series the reader doesn't have yet (from the
+   catalogue): its cover, faded, with a plus to add it. */
+.series-book__away {
+    display: block;
+
+    width: 84px;
+    height: 124px;
+
+    padding: 0;
+
+    border: 2px dashed rgba(120, 90, 70, 0.5);
+    border-radius: 6px;
+
+    background: rgba(255, 248, 234, 0.35);
+
+    cursor: pointer;
+
+    overflow: visible;
+}
+
+.series-book__away img {
+    display: block;
+
+    width: 100%;
+    height: 100%;
+
+    border-radius: 4px;
+
+    object-fit: cover;
+
+    opacity: 0.55;
+    filter: saturate(0.6);
+}
+
+.series-book__away .series-book__plus {
+    display: grid;
+    place-items: center;
+
+    height: 100%;
+}
+
+.series-book__add {
+    position: absolute;
+    right: -6px;
+    bottom: -6px;
+
+    display: grid;
+    place-items: center;
+
+    width: 26px;
+    height: 26px;
+
+    border-radius: 50%;
+
+    background: #3b2231;
+    color: #f6e4c6;
+
+    font-size: 1.1rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.series-book__away:hover img,
+.series-book__away:focus-visible img {
+    opacity: 0.85;
+}
+
+.series-book--away.is-next .series-book__cover,
+.series-book--missing.is-next .series-book__cover {
+    outline: 3px solid #c9974a;
+    outline-offset: 3px;
+}
+
+.series-card__source {
+    margin: -4px 0 0;
+
+    color: var(--color-ink-soft);
+
+    font-size: 0.82rem;
+}
+
+/* "Find series for my books": the findings, to check and save. */
+.series-finder {
+    display: grid;
+    gap: 12px;
+
+    margin-bottom: 18px;
+    padding: 18px 22px;
+}
+
+.series-finder p {
+    margin: 0;
+}
+
+.series-finder__title {
+    margin: 0;
+
+    font-family: var(--font-heading);
+    font-size: 1.3rem;
+}
+
+.series-finder__note {
+    color: var(--color-ink-soft);
+}
+
+.series-finder__list {
+    display: grid;
+    gap: 8px;
+
+    margin: 0;
+    padding: 0;
+
+    list-style: none;
+
+    max-height: 360px;
+
+    overflow-y: auto;
+}
+
+.series-finder__list label {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+
+    cursor: pointer;
+}
+
+.series-finder__list input {
+    margin-top: 4px;
+
+    flex: none;
+}
+
+.series-finder__arrow {
+    color: var(--color-ink-soft);
+}
+
+.series-finder__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}

@@ -1041,3 +1041,19 @@
 .ornament-picker__option {
     position: relative;
 }
+
+/* The book editor: look up the series from the catalogue. */
+.series-lookup {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 12px;
+
+    margin: -4px 0 0;
+
+    font-size: 0.92rem;
+}
+
+.series-lookup__note {
+    color: var(--color-ink-soft);
+}
