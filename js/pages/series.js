@@ -54,7 +54,8 @@ const STATUS_LABEL = {
 };
 
 // What the catalogue says about each series (by its key below):
-// "loading", "none", or { books: [...] }.
+// "loading", "none", "error" (unreachable; asked again on the
+// next visit), or { books: [...] }.
 const catalogue =
     new Map();
 
@@ -206,6 +207,9 @@ function allSeries() {
    THE CATALOGUE
 ========================================================= */
 
+const pause = (ms) =>
+    new Promise((resolve) => setTimeout(resolve, ms));
+
 // Asks the catalogue about each series in turn (one at a time,
 // kindly), drawing the page again as each answer comes back.
 let filling = false;
@@ -253,11 +257,15 @@ async function fillFromCatalogue() {
             }
 
             catch (error) {
+                // Not asked again this visit, so a catalogue that's
+                // down isn't asked over and over.
                 console.error(error);
-                catalogue.delete(series.key);
+                catalogue.set(series.key, "error");
             }
 
             renderPage();
+
+            await pause(250);
 
         }
 
@@ -289,7 +297,7 @@ async function findForMyBooks(button) {
 
     const list = unsorted.slice(0, 80);
 
-    finder = { state: "checking", done: 0, total: list.length, found: [] };
+    finder = { state: "checking", done: 0, total: list.length, found: [], failed: 0 };
     renderPage();
 
     await withBusy(button, "Looking…", async () => {
@@ -305,16 +313,19 @@ async function findForMyBooks(button) {
 
             catch (error) {
                 console.error(error);
+                finder.failed += 1;
             }
 
             finder.done += 1;
             renderPage();
 
+            await pause(300);
+
         }
 
     });
 
-    finder = { state: "found", found: finder.found, total: list.length };
+    finder = { state: "found", found: finder.found, total: list.length, failed: finder.failed };
     renderPage();
 
 }
@@ -507,6 +518,7 @@ function seriesCard(series) {
     const source =
         series.known === "loading" ? html`<p class="series-card__source">Checking the catalogue for the rest of this series…</p>`
             : series.known?.books ? html`<p class="series-card__source">${plural(series.known.books.length, "book")} in this series, from Open Library.</p>`
+            : series.known === "error" ? html`<p class="series-card__source">The catalogue couldn't be reached, so only your own books show. It'll try again next time.</p>`
             : "";
 
     return html`
@@ -551,10 +563,15 @@ function finderPanel() {
 
     if (finder.state === "found") {
 
+        const unreached =
+            finder.failed ? html`<p class="series-finder__note">The catalogue couldn't be reached for ${plural(finder.failed, "book")}. Try again in a little while.</p>` : "";
+
         if (!finder.found.length) {
             return html`
                 <section class="series-finder paper">
-                    <p>The catalogue didn't find a series for any of the ${plural(finder.total, "book")} it checked. You can always add one by hand: open the book and choose Edit.</p>
+                    ${finder.failed === finder.total
+                        ? html`<p>The catalogue couldn't be reached just now. Try again in a little while.</p>`
+                        : html`<p>The catalogue didn't find a series for any of the ${plural(finder.total - finder.failed, "book")} it checked. You can always add one by hand: open the book and choose Edit.</p>${unreached}`}
                     <button class="text-button" type="button" data-finder-close>Close</button>
                 </section>
             `;
@@ -564,6 +581,7 @@ function finderPanel() {
             <form class="series-finder paper" data-finder>
                 <h2 class="series-finder__title">Series found for ${plural(finder.found.length, "book")}</h2>
                 <p class="series-finder__note">Untick any that look wrong. Nothing changes until you save.</p>
+                ${unreached}
                 <ul class="series-finder__list">
                     ${finder.found.map((item, index) => html`
                         <li>
