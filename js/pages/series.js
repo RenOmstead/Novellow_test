@@ -31,7 +31,7 @@ import { html, render, todayIso, plural } from "../core/helpers.js?v=__VERSION__
 import { art, loader, emptyState, toast, toastError, withBusy } from "../core/ui.js?v=__VERSION__";
 import { coverMarkup } from "../books/cover.js?v=__VERSION__";
 import { openBookEditor } from "../books/book-editor.js?v=__VERSION__";
-import { findSeries, seriesBooks, simple } from "../books/series-lookup.js?v=__VERSION__";
+import { findSeries, seriesBooks, seriesBooksByName, simple } from "../books/series-lookup.js?v=__VERSION__";
 
 
 const content =
@@ -245,14 +245,17 @@ async function fillFromCatalogue() {
                 const found =
                     await findSeries({ title: probe.title, author: probe.author || "" });
 
-                if (!found) {
-                    catalogue.set(series.key, "none");
+                // Linked as a series in the catalogue, or only noted on
+                // the editions (looked up by the name the catalogue
+                // found, or else the name the reader typed).
+                let books =
+                    found?.key ? await seriesBooks(found.key, { author: probe.author || "" }) : [];
+
+                if (!books.length) {
+                    books = await seriesBooksByName(found?.name || series.name, { author: probe.author || "" });
                 }
 
-                else {
-                    const books = await seriesBooks(found.key, { author: probe.author || "" });
-                    catalogue.set(series.key, books.length ? { books, name: found.name } : "none");
-                }
+                catalogue.set(series.key, books.length ? { books, name: found?.name || series.name } : "none");
 
             }
 
@@ -505,6 +508,12 @@ function placeLine(series) {
         `;
     }
 
+    // Everything they have is read, but earlier books are missing.
+    if (series.away.length) {
+        const numbers = series.away.map((slot) => label(slot.number));
+        return html`<div class="series-place series-place--gap"><p><strong>You've read every book you have here.</strong> ${numbers.length === 1 ? `Book ${numbers[0]} isn't` : `Books ${joinNames(numbers)} aren't`} in your library.</p></div>`;
+    }
+
     return html`<div class="series-place"><p>Nothing left unread here.</p></div>`;
 
 }
@@ -517,7 +526,7 @@ function seriesCard(series) {
 
     const source =
         series.known === "loading" ? html`<p class="series-card__source">Checking the catalogue for the rest of this series…</p>`
-            : series.known?.books ? html`<p class="series-card__source">${plural(series.known.books.length, "book")} in this series, from Open Library.</p>`
+            : series.known?.books ? html`<p class="series-card__source">${plural(series.known.books.length, "book")} in this series, from Open Library. Something missing or out of order? You can always fix a book's number by editing it.</p>`
             : series.known === "error" ? html`<p class="series-card__source">The catalogue couldn't be reached, so only your own books show. It'll try again next time.</p>`
             : "";
 
