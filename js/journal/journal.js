@@ -50,6 +50,8 @@ import { friendlyDataError } from "../core/errors.js?v=__VERSION__";
 import { ratingMarkup, wireRatings } from "../core/rating.js?v=__VERSION__";
 import { READING_STATUSES } from "../config.js?v=__VERSION__";
 import { coverMarkup } from "../books/cover.js?v=__VERSION__";
+import { openBookEditor } from "../books/book-editor.js?v=__VERSION__";
+import { findSeries, booksInSeriesOf, seriesKey, simple } from "../books/series-lookup.js?v=__VERSION__";
 
 import {
     SECTIONS,
@@ -370,6 +372,10 @@ export function createJournal(root, { mode = "desk", onClose, onOpenEditor } = {
 
             wireRatings(body);
 
+            if (section.id === "overview") {
+                fillBookSeries();
+            }
+
             body.querySelector("[data-autofocus]")?.focus();
 
         }
@@ -391,6 +397,204 @@ export function createJournal(root, { mode = "desk", onClose, onOpenEditor } = {
     /* ---------------------------------------------------------
        OVERVIEW
     --------------------------------------------------------- */
+
+    /* ---------------------------------------------------------
+       THE BOOK'S SERIES
+       Its series in order: the reader's books (tap to open) and
+       the catalogue's books they don't have (tap to add, filled
+       in), and a button to add another. With no series yet: look
+       it up, or add one by hand.
+    --------------------------------------------------------- */
+
+    // The catalogue's books for each series (by key), this visit.
+    const seriesCatalogue =
+        new Map();
+
+    // What each "add" tile would add.
+    let seriesAdds = [];
+
+    const seriesNumber = (item) =>
+        item.series_number === null || item.series_number === undefined || item.series_number === "" ? null : Number(item.series_number);
+
+    const numberLabel = (n) =>
+        Number.isInteger(n) ? String(n) : String(n);
+
+    function seriesInner(current) {
+
+        if (!String(current.series || "").trim()) {
+            return html`
+                <h4 id="bookSeriesHeading">Series</h4>
+                <p class="field__hint">Is this book part of a series? Novellow can look it up, then show the others in order so you always know which comes next.</p>
+                <div class="book-series__actions">
+                    <button class="button button--brass button--small" type="button" data-action="series-find">Find its series</button>
+                    <button class="text-button" type="button" data-action="edit-book">Add it to a series by hand</button>
+                </div>
+                <p class="book-series__note" data-series-message aria-live="polite"></p>
+            `;
+        }
+
+        const key = seriesKey(current.series);
+
+        const owned =
+            getBooks()
+                .filter((item) => seriesKey(item.series) === key)
+                .sort((a, b) => (seriesNumber(a) ?? 999) - (seriesNumber(b) ?? 999) || a.title.localeCompare(b.title));
+
+        const known = seriesCatalogue.get(key);
+        const ownedTitles = new Set(owned.map((item) => simple(item.title)));
+        const ownedNumbers = new Set(owned.map(seriesNumber).filter((n) => n !== null));
+
+        const away =
+            Array.isArray(known)
+                ? known.filter((item) => !ownedTitles.has(simple(item.title)) && !ownedNumbers.has(item.number))
+                : [];
+
+        seriesAdds = away;
+
+        const tiles =
+            [...owned.map((item) => ({ n: seriesNumber(item) ?? 999, owned: item })), ...away.map((item, index) => ({ n: item.number, away: item, index }))]
+                .sort((a, b) => a.n - b.n);
+
+        const highest =
+            Math.max(0, ...owned.map((item) => seriesNumber(item) ?? 0), ...(Array.isArray(known) ? known.map((item) => item.number) : []));
+
+        return html`
+            <div class="book-series__head">
+                <h4 id="bookSeriesHeading">${current.series}${seriesNumber(current) !== null ? html` <span class="book-series__place">book ${numberLabel(seriesNumber(current))}</span>` : ""}</h4>
+                <a class="text-button" href="series.html">All your series</a>
+            </div>
+
+            <ol class="book-series__row">
+                ${tiles.map((tile) => tile.owned ? html`
+                    <li class="book-series__book ${tile.owned.id === current.id ? "is-this" : ""} ${tile.owned.status === "finished" ? "is-read" : ""}">
+                        <button type="button" data-action="series-open" data-id="${tile.owned.id}" ${tile.owned.id === current.id ? html`aria-current="true"` : ""} aria-label="${tile.owned.title}${tile.n !== 999 ? `, book ${numberLabel(tile.n)}` : ""}${tile.owned.id === current.id ? " (this book)" : ""}">
+                            ${coverMarkup(tile.owned, { size: "small" })}
+                            <span class="book-series__number" aria-hidden="true">${tile.n !== 999 ? `#${numberLabel(tile.n)}` : "?"}</span>
+                            ${tile.owned.status === "finished" ? html`<span class="book-series__read" aria-hidden="true">✓</span>` : ""}
+                        </button>
+                        <span class="book-series__title">${tile.owned.id === current.id ? "This book" : tile.owned.title}</span>
+                    </li>
+                ` : html`
+                    <li class="book-series__book is-away">
+                        <button type="button" data-action="series-add" data-index="${tile.index}" aria-label="Add ${tile.away.title}, book ${numberLabel(tile.n)}">
+                            ${tile.away.cover ? html`<img src="${tile.away.cover}" alt="" loading="lazy">` : html`<span class="book-series__blank" aria-hidden="true"></span>`}
+                            <span class="book-series__number" aria-hidden="true">#${numberLabel(tile.n)}</span>
+                            <span class="book-series__plus" aria-hidden="true">+</span>
+                        </button>
+                        <span class="book-series__title">${tile.away.title}</span>
+                    </li>
+                `)}
+                <li class="book-series__book is-new">
+                    <button type="button" data-action="series-add-blank" data-number="${Math.floor(highest) + 1}" aria-label="Add another book to ${current.series}">
+                        <span class="book-series__blank" aria-hidden="true">+</span>
+                    </button>
+                    <span class="book-series__title">Add another</span>
+                </li>
+            </ol>
+
+            <p class="book-series__note">
+                ${known === "loading" ? "Checking the catalogue for the rest of this series…"
+                    : Array.isArray(known) && known.length ? `Faded covers are books you don't have yet: tap one to add it, filled in.`
+                    : known === "none" ? "The catalogue doesn't know the rest of this series. Tap + to add another book to it."
+                    : known === "error" ? "The catalogue couldn't be reached. Tap + to add another book to it."
+                    : ""}
+            </p>
+        `;
+
+    }
+
+    function redrawSeries() {
+        const current = book();
+        const holder = root.querySelector(`[data-book-series="${current?.id}"]`);
+        if (holder) render(holder, seriesInner(current));
+    }
+
+    // Asks the catalogue for the rest of this book's series, once.
+    async function fillBookSeries() {
+
+        const current = book();
+
+        if (!current || !String(current.series || "").trim()) return;
+
+        const key = seriesKey(current.series);
+        if (seriesCatalogue.has(key)) return;
+
+        seriesCatalogue.set(key, "loading");
+        redrawSeries();
+
+        try {
+            const owned = getBooks().filter((item) => seriesKey(item.series) === key);
+            const probe = owned.find((item) => item.author) || current;
+            const books = await booksInSeriesOf({ title: probe.title, author: probe.author || "", series: current.series });
+            seriesCatalogue.set(key, books.length ? books : "none");
+        }
+
+        catch (error) {
+            console.error(error);
+            seriesCatalogue.set(key, "error");
+        }
+
+        redrawSeries();
+
+    }
+
+    async function findThisSeries(button) {
+
+        const current = book();
+        const message = root.querySelector("[data-series-message]");
+
+        await withBusy(button, "Looking…", async () => {
+
+            try {
+
+                const found =
+                    await findSeries({ title: current.title, author: current.author || "" });
+
+                if (!found?.name) {
+                    if (message) message.textContent = "The catalogue doesn't know a series for this book. You can add one by hand.";
+                    return;
+                }
+
+                await updateBook(current.id, { series: found.name, series_number: found.number });
+
+                toast(`Added to ${found.name}${found.number !== null ? `, book ${numberLabel(found.number)}` : ""}.`, { tone: "success" });
+
+            }
+
+            catch (error) {
+                console.error(error);
+                if (message) message.textContent = "The catalogue couldn't be reached. Try again in a moment.";
+            }
+
+        });
+
+    }
+
+    async function addToSeries({ item = null, number = null }) {
+
+        const current = book();
+
+        try {
+            await openBookEditor({
+                shelfId: current.shelf_id,
+                prefill: {
+                    title: item?.title || "",
+                    author: item?.author || current.author || "",
+                    series: current.series,
+                    series_number: item?.number ?? number,
+                    publication_year: item?.year || null,
+                    isbn: item?.isbn || null
+                },
+                coverUrl: item?.coverLarge || null
+            });
+        }
+
+        catch (error) {
+            toastError(error);
+        }
+
+    }
+
 
     async function overviewMarkup() {
 
@@ -422,6 +626,10 @@ export function createJournal(root, { mode = "desk", onClose, onOpenEditor } = {
                     <div><dt>${label}</dt><dd>${value}</dd></div>
                 `)}
             </dl>
+
+            <section class="book-series" data-book-series="${current.id}" aria-labelledby="bookSeriesHeading">
+                ${seriesInner(current)}
+            </section>
 
             <ul class="count-seals" aria-label="In this journal">
                 <li>${art("tab-notes")}<strong>${counts.journal_entries}</strong> notes &amp; thoughts</li>
@@ -1433,6 +1641,22 @@ export function createJournal(root, { mode = "desk", onClose, onOpenEditor } = {
                 deleteSection(trigger.dataset.id);
                 break;
 
+            case "series-find":
+                findThisSeries(trigger);
+                break;
+
+            case "series-open":
+                if (trigger.dataset.id !== state.bookId) open(trigger.dataset.id);
+                break;
+
+            case "series-add":
+                addToSeries({ item: seriesAdds[Number(trigger.dataset.index)] });
+                break;
+
+            case "series-add-blank":
+                addToSeries({ number: Number(trigger.dataset.number) });
+                break;
+
             default:
                 break;
 
@@ -1537,6 +1761,10 @@ export function createJournal(root, { mode = "desk", onClose, onOpenEditor } = {
         if (event.detail.bookId === state.bookId || event.detail.reason === "loaded") {
             renderLeft();
         }
+
+        // A book added to (or given) a series shows in its row.
+        redrawSeries();
+        fillBookSeries();
 
     });
 

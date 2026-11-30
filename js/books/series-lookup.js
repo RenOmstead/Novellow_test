@@ -342,3 +342,33 @@ export async function seriesBooksByName(name, { author = "" } = {}) {
     return remember(id, books);
 
 }
+
+
+
+// The same series however it was typed ("The Wheel of Time",
+// "wheel of time ").
+export function seriesKey(name) {
+    return String(name || "").trim().toLowerCase().replace(/^the\s+/, "").replace(/\s+/g, " ");
+}
+
+
+/*
+    Every book in the series a book of the reader's belongs to,
+    from the catalogue: linked as a series, or noted on editions,
+    or by the name the reader gave it. [] if none is known.
+*/
+export async function booksInSeriesOf({ title, author = "", series = "" }) {
+
+    const found =
+        await findSeries({ title, author });
+
+    let books =
+        found?.key ? await seriesBooks(found.key, { author }) : [];
+
+    if (!books.length && (found?.name || series)) {
+        books = await seriesBooksByName(found?.name || series, { author });
+    }
+
+    return books;
+
+}

@@ -1139,3 +1139,207 @@
     }
 
 }
+
+
+/* =========================================================
+   THE BOOK'S SERIES (the overview)
+   Its series in a row: the reader's books, the catalogue's books
+   they don't have yet (faded, with a plus) and a tile to add one.
+========================================================= */
+
+.book-series {
+    display: grid;
+    gap: 10px;
+
+    margin: 18px 0;
+    padding: 14px 16px;
+
+    border: 1px solid rgba(120, 90, 70, 0.25);
+    border-radius: 14px;
+
+    background: rgba(255, 248, 234, 0.45);
+}
+
+.book-series h4 {
+    margin: 0;
+}
+
+.book-series__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 12px;
+}
+
+.book-series__place {
+    color: var(--color-ink-soft);
+
+    font-family: var(--font-ui);
+    font-size: 0.85em;
+    font-weight: 400;
+}
+
+.book-series__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+}
+
+.book-series__row {
+    display: flex;
+    gap: 12px;
+
+    margin: 0;
+    padding: 6px 4px 6px;
+
+    list-style: none;
+
+    overflow-x: auto;
+}
+
+.book-series__book {
+    flex: none;
+
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+
+    width: 68px;
+
+    text-align: center;
+}
+
+.book-series__book > button {
+    position: relative;
+
+    display: block;
+
+    width: 60px;
+    height: 88px;
+
+    padding: 0;
+
+    border: 0;
+    border-radius: 5px;
+
+    background: none;
+
+    cursor: pointer;
+}
+
+.book-series__book .book-cover {
+    width: 60px;
+    height: 88px;
+}
+
+.book-series__book.is-this > button {
+    outline: 3px solid #c9974a;
+    outline-offset: 2px;
+
+    cursor: default;
+}
+
+.book-series__book.is-away img {
+    display: block;
+
+    width: 100%;
+    height: 100%;
+
+    border-radius: 5px;
+
+    object-fit: cover;
+
+    opacity: 0.5;
+    filter: saturate(0.6);
+}
+
+.book-series__book.is-away > button,
+.book-series__book.is-new > button {
+    border: 2px dashed rgba(120, 90, 70, 0.5);
+}
+
+.book-series__blank {
+    display: grid;
+    place-items: center;
+
+    width: 100%;
+    height: 100%;
+
+    color: rgba(120, 90, 70, 0.85);
+
+    font-size: 1.8rem;
+    line-height: 1;
+}
+
+.book-series__number {
+    position: absolute;
+    left: -5px;
+    top: -5px;
+
+    padding: 2px 6px;
+
+    border-radius: 999px;
+
+    background: #3b2231;
+    color: #f6e4c6;
+
+    font-family: var(--font-ui);
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.book-series__read,
+.book-series__plus {
+    position: absolute;
+    right: -5px;
+    bottom: -5px;
+
+    display: grid;
+    place-items: center;
+
+    width: 22px;
+    height: 22px;
+
+    border-radius: 50%;
+
+    font-size: 0.8rem;
+    font-weight: 800;
+}
+
+.book-series__read {
+    background: #4f7a52;
+    color: #fff;
+}
+
+.book-series__plus {
+    background: #3b2231;
+    color: #f6e4c6;
+
+    font-size: 1rem;
+}
+
+.book-series__title {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+
+    overflow: hidden;
+
+    font-family: var(--font-ui);
+    font-size: 0.72rem;
+    line-height: 1.2;
+}
+
+.book-series__note {
+    margin: 0;
+
+    color: var(--color-ink-soft);
+
+    font-size: 0.85rem;
+}
+
+.book-series__note:empty {
+    display: none;
+}
