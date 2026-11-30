@@ -22,6 +22,9 @@ export const SUPABASE_PUBLISHABLE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.ey
 
 export const COVER_BUCKET = "book-covers";
 
+// Covers the Novellow account adds to books readers shared.
+export const SHARED_COVER_BUCKET = "shared-covers";
+
 
 /* ---------------------------------------------------------
    BOOK CATALOGUES

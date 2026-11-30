@@ -9,13 +9,18 @@
    Used by Discover (by title or author, or by topic) and by
    the barcode scanner.
 
+   Books other readers shared (shared-books.js) come first:
+   each has a checked ISBN and, often, its series and number.
+
    A result:
      { key, source, title, author, year, pages, isbn, genre,
        series, seriesNumber (when Open Library knows them),
-       cover (small, to show), coverLarge (to keep) }
+       cover (small, to show), coverLarge (to keep),
+       sharedId (only for a book readers shared) }
 ========================================================= */
 
 import { GOOGLE_BOOKS_KEY } from "../config.js?v=__VERSION__";
+import { searchShared } from "./shared-books.js?v=__VERSION__";
 
 
 const OPEN_LIBRARY =
@@ -171,7 +176,7 @@ function merge(lists) {
                 return;
             }
 
-            ["author", "year", "pages", "isbn", "genre", "series", "seriesNumber", "cover", "coverLarge"].forEach((field) => {
+            ["author", "year", "pages", "isbn", "genre", "series", "seriesNumber", "cover", "coverLarge", "sharedId"].forEach((field) => {
                 twin[field] ??= result[field];
             });
 
@@ -184,20 +189,24 @@ function merge(lists) {
 }
 
 
-async function together(asks) {
+async function together(asks, sharedTerm = null) {
 
-    const settled =
-        await Promise.allSettled(asks);
+    const [shared, settled] =
+        await Promise.all([
+            sharedTerm ? searchShared(sharedTerm).catch(() => []) : [],
+            Promise.allSettled(asks)
+        ]);
 
     const found =
         settled.filter((item) => item.status === "fulfilled").map((item) => item.value);
 
-    // Only an error if every catalogue failed.
-    if (!found.length) {
+    // Only an error if every catalogue failed and no reader
+    // shared a match.
+    if (!found.length && !shared.length) {
         throw settled[0].reason;
     }
 
-    return merge(found);
+    return merge([shared, ...found]);
 
 }
 
@@ -224,10 +233,10 @@ export async function searchBooks(term) {
 
     if (looksLikeIsbn(text)) {
         const isbn = digitsOf(text);
-        return together([askOpenLibrary(`isbn=${isbn}`), askGoogle(`isbn:${isbn}`)]);
+        return together([askOpenLibrary(`isbn=${isbn}`), askGoogle(`isbn:${isbn}`)], isbn);
     }
 
-    return together([askOpenLibrary(`q=${encodeURIComponent(text)}`), askGoogle(text)]);
+    return together([askOpenLibrary(`q=${encodeURIComponent(text)}`), askGoogle(text)], text);
 
 }
 
@@ -281,7 +290,7 @@ export async function searchTopic(term) {
 export async function findIsbn(isbn) {
 
     const found =
-        await together([askOpenLibrary(`isbn=${isbn}`), askGoogle(`isbn:${isbn}`)]);
+        await together([askOpenLibrary(`isbn=${isbn}`), askGoogle(`isbn:${isbn}`)], isbn);
 
     return found[0] || null;
 

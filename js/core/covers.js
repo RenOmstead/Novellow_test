@@ -48,6 +48,16 @@ export function checkCoverFile(file) {
 }
 
 
+/*
+    A cover image checked and resized, ready to upload (also used
+    for covers the Novellow account adds to shared books).
+*/
+export async function prepareCover(file) {
+    checkCoverFile(file);
+    return resizeCover(file);
+}
+
+
 async function resizeCover(file) {
 
     const bitmap =

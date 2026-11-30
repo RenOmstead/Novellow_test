@@ -54,13 +54,19 @@ whole file into the editor and select **Run**:
 11. `sql/shelf-pieces.sql`: decorations on the shelves remember which
     shelf and row they sit on, so they stay there when books are added
     or moved, and on every screen. It's safe to run again.
+12. `sql/shared-books.sql`: lets readers share a book's public
+    details (with a real ISBN) so others can find it in Discover and
+    fill their series. New ones wait until the Novellow account
+    approves them or two readers share the same ISBN; the account's
+    About page lists them, and the shared books with no cover, to
+    upload one. Run after `safety.sql`. It's safe to run again.
 
 Each should finish with "Success. No rows returned". If one shows an
 error, stop there and send me the message.
 
 **Check:** in **Table Editor**, every table should show a green
 "RLS enabled" label. In **Storage**, you should see a `book-covers`
-bucket marked Private.
+bucket marked Private (and `shared-covers`, marked Public).
 
 ## 2. Turn on email confirmation and set the addresses
 

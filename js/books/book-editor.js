@@ -29,6 +29,7 @@ import { spineMarkup, fitSpineTitles, motif } from "./spine.js?v=__VERSION__";
 import { fontPickerMarkup } from "./font-picker.js?v=__VERSION__";
 import { coverMarkup } from "./cover.js?v=__VERSION__";
 import { findSeries } from "./series-lookup.js?v=__VERSION__";
+import { isbn13, shareBook } from "./shared-books.js?v=__VERSION__";
 
 import {
     SPINE_STYLES,
@@ -221,6 +222,11 @@ export async function openBookEditor({ bookId = null, shelfId = null, prefill = 
 
         const form =
             dialog.querySelector("form");
+
+        // A catalogue cover can go with the book if it's shared.
+        if (coverUrl && !existing) {
+            form.dataset.catalogueCover = coverUrl;
+        }
 
         wireRatings(form);
         fitSpineTitles(form.querySelector("[data-spine-preview]"));
@@ -481,6 +487,14 @@ function editorMarkup(book, shelves, editing) {
                             <button class="text-button" type="button" data-find-series>Look up its series</button>
                             <span class="series-lookup__note" data-series-note aria-live="polite"></span>
                         </p>
+
+                        <label class="check share-book">
+                            <input type="checkbox" name="share_book">
+                            <span>
+                                Share this book with other readers
+                                <small>Its title, author, series, ISBN, year, pages and genre go into Novellow's shared library so other readers can find it and fill their series. Never your name, notes, rating or shelves. Needs the book's ISBN.</small>
+                            </span>
+                        </label>
 
                     </fieldset>
 
@@ -1228,13 +1242,38 @@ function wireEditor(dialog, form, book, existing, onSaved, offeredCover = null) 
 
                 }
 
+                // Shared after saving: the reader's own book is safe
+                // whatever the shared library says.
+                let shared = null;
+
+                if (values.share_book) {
+
+                    try {
+
+                        const status =
+                            await shareBook(saved, { coverUrl: form.dataset.catalogueCover || null });
+
+                        shared = status === "public"
+                            ? "Other readers can find it now."
+                            : "Thanks for sharing it. Other readers will see it once it's checked.";
+
+                    }
+
+                    catch (error) {
+                        console.error(error);
+                        shared = `It wasn't shared: ${error.userMessage || error.message || "please try again later."}`;
+                    }
+
+                }
+
                 const shelfName =
                     getShelves().find((shelf) => shelf.id === saved.shelf_id)?.name;
 
                 toast(
-                    existing
+                    (existing
                         ? `“${saved.title}” was updated.`
-                        : `“${saved.title}” is on your ${shelfName || ""} shelf.`,
+                        : `“${saved.title}” is on your ${shelfName || ""} shelf.`)
+                    + (shared ? ` ${shared}` : ""),
                     { tone: "success" }
                 );
 
@@ -1282,7 +1321,8 @@ function readValues(form) {
         times_read: intOrNull(value("times_read")),
         is_favorite: form.elements.is_favorite.checked,
         shelf_id: value("shelf_id"),
-        new_shelf_name: value("new_shelf_name").trim()
+        new_shelf_name: value("new_shelf_name").trim(),
+        share_book: Boolean(form.elements.share_book?.checked)
     };
 
 }
@@ -1314,6 +1354,15 @@ function validate(values, form) {
 
     if (values.times_read !== null && values.times_read < 0) {
         return { message: "Times read can't be negative.", input: elements.times_read };
+    }
+
+    if (values.share_book && !isbn13(values.isbn)) {
+        return {
+            message: values.isbn
+                ? "That ISBN isn't right. Check the 10 or 13 digit number on the back of the book or by the barcode."
+                : "To share this book, add its ISBN (the 10 or 13 digit number on the back or by the barcode).",
+            input: elements.isbn
+        };
     }
 
     if (values.shelf_id === NEW_SHELF && !values.new_shelf_name) {

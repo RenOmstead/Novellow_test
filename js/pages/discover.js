@@ -11,7 +11,7 @@
 import { startApp } from "../shell/app-shell.js?v=__VERSION__";
 import { loadLibrary, getBooks } from "../core/store.js?v=__VERSION__";
 import { html, render, seededRandom, todayIso } from "../core/helpers.js?v=__VERSION__";
-import { art, loader, emptyState, toastError, withBusy } from "../core/ui.js?v=__VERSION__";
+import { art, loader, emptyState, toast, toastError, withBusy, confirmDialog } from "../core/ui.js?v=__VERSION__";
 import { coverUrls } from "../core/covers.js?v=__VERSION__";
 import { coverMarkup } from "../books/cover.js?v=__VERSION__";
 import { searchBooks, searchTopic } from "../books/catalogue.js?v=__VERSION__";
@@ -72,7 +72,8 @@ function renderResults() {
                             <strong>${result.title}</strong>
                             ${result.author ? html`<small>${result.author}</small>` : ""}
                             <small>${[result.year, result.pages ? `${result.pages} pages` : ""].filter(Boolean).join(" · ")}</small>
-                            <small class="discover-card__source">${result.source}</small>
+                            ${result.series ? html`<small>${result.series}${result.seriesNumber !== null && result.seriesNumber !== undefined ? `, book ${result.seriesNumber}` : ""}</small>` : ""}
+                            <small class="discover-card__source">${result.source}${result.sharedId ? html` · <button class="text-button discover-card__report" type="button" data-report-shared="${index}">Report</button>` : ""}</small>
                             ${alreadyShelved(result)
                                 ? html`<p class="muted" style="margin-top: 8px">Already on your shelves</p>`
                                 : html`<button class="button button--brass button--small" type="button" data-add="${index}">${art("ui-add")} Add to my library</button>`}
@@ -388,6 +389,44 @@ async function start() {
             await import("../books/book-editor.js?v=__VERSION__");
 
         await openBookEditor({ prefill: { title: searched } });
+
+    });
+
+    // A book readers shared that's wrong or unkind: three reports
+    // hide it until the Novellow account looks again.
+    content.addEventListener("click", async (event) => {
+
+        const report =
+            event.target.closest("[data-report-shared]");
+
+        if (!report) {
+            return;
+        }
+
+        const result =
+            results[Number(report.dataset.reportShared)];
+
+        const sure =
+            await confirmDialog({
+                title: "Report this shared book?",
+                message: `If “${result.title}” has wrong details or anything unkind in it, the Novellow account will take a look. Three reports hide it until then.`,
+                confirmLabel: "Report it"
+            });
+
+        if (!sure) {
+            return;
+        }
+
+        try {
+            const { reportShared } = await import("../books/shared-books.js?v=__VERSION__");
+            await reportShared(result.sharedId);
+            report.replaceWith("Reported, thank you");
+            toast("Thanks. The Novellow account will take a look.", { tone: "success" });
+        }
+
+        catch (error) {
+            toastError(error);
+        }
 
     });
 

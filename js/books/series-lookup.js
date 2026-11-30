@@ -18,7 +18,15 @@
    Many books carry their series only on their editions ("Dungeon
    Crawler Carl, Book 4"), not linked as a series; those are found
    by that note, and numbered from it.
+
+   Books other readers shared (shared-books.js), each with a
+   checked ISBN, fill gaps: a book's series when the catalogue
+   doesn't know it, and numbers missing from a series
+   (seriesOf / booksInSeriesOf).
 ========================================================= */
+
+import { searchShared, sharedSeries } from "./shared-books.js?v=__VERSION__";
+
 
 const SEARCH =
     "https://openlibrary.org/search.json";
@@ -142,6 +150,42 @@ const mostCommon = (values) => {
     the title (and the author, when there is one) counts.
 */
 export async function findSeries({ title, author }) {
+
+    let found = null;
+    let trouble = null;
+
+    try {
+        found = await catalogueSeries({ title, author });
+    }
+    catch (error) {
+        trouble = error;
+    }
+
+    if (found) return found;
+
+    // Not in the catalogue: perhaps a reader shared it, with its
+    // series (checked by ISBN, approved before anyone sees it).
+    const wanted = simple(title);
+    const by = surname(author);
+
+    const shared =
+        wanted
+            ? (await searchShared(title)).find((item) =>
+                item.series
+                && simple(item.title) === wanted
+                && (!by || surname(item.author) === by))
+            : null;
+
+    if (shared) return { key: null, name: shared.series, number: shared.seriesNumber };
+
+    if (trouble) throw trouble;
+
+    return null;
+
+}
+
+
+async function catalogueSeries({ title, author }) {
 
     const id = `book:${simple(title)}|${surname(author)}`;
     const known = remembered(id);
@@ -358,17 +402,84 @@ export function seriesKey(name) {
     or by the name the reader gave it. [] if none is known.
 */
 export async function booksInSeriesOf({ title, author = "", series = "" }) {
+    return (await seriesOf({ title, author, series })).books;
+}
 
-    const found =
-        await findSeries({ title, author });
 
-    let books =
-        found?.key ? await seriesBooks(found.key, { author }) : [];
+/*
+    The same, with the series' name: { books, name }. Books other
+    readers shared fill in numbers the catalogue is missing (and a
+    missing ISBN or cover); a series only readers have shared
+    still comes back. Throws only if the catalogue couldn't be
+    reached and no reader shared any of the series.
+*/
+export async function seriesOf({ title, author = "", series = "" }) {
 
-    if (!books.length && (found?.name || series)) {
-        books = await seriesBooksByName(found?.name || series, { author });
+    let books = [];
+    let name = series;
+    let trouble = null;
+
+    try {
+
+        const found =
+            await findSeries({ title, author });
+
+        name = found?.name || series;
+
+        books =
+            found?.key ? await seriesBooks(found.key, { author }) : [];
+
+        if (!books.length && name) {
+            books = await seriesBooksByName(name, { author });
+        }
+
     }
 
-    return books;
+    catch (error) {
+        trouble = error;
+    }
+
+    const by = surname(author);
+
+    const shared =
+        (await sharedSeries(name)).filter((book) => !by || surname(book.author) === by);
+
+    if (!books.length && !shared.length && trouble) {
+        throw trouble;
+    }
+
+    return { books: withShared(books, shared), name };
+
+}
+
+
+// The catalogue's books with the shared ones folded in: a shared
+// book takes an empty number, or fills in a known book's ISBN or
+// cover; unnumbered shared books aren't guessed into place.
+function withShared(books, shared) {
+
+    const all = books.map((book) => ({ ...book }));
+
+    shared.forEach((extra) => {
+
+        if (extra.number === null) return;
+
+        const same =
+            all.find((book) => book.number === extra.number);
+
+        if (!same) {
+            all.push(extra);
+            return;
+        }
+
+        if (simple(same.title) === simple(extra.title)) {
+            same.isbn ??= extra.isbn;
+            same.cover ??= extra.cover;
+            same.coverLarge ??= extra.coverLarge;
+        }
+
+    });
+
+    return all.sort((a, b) => a.number - b.number);
 
 }

@@ -31,7 +31,7 @@ import { html, render, todayIso, plural } from "../core/helpers.js?v=__VERSION__
 import { art, loader, emptyState, toast, toastError, withBusy } from "../core/ui.js?v=__VERSION__";
 import { coverMarkup } from "../books/cover.js?v=__VERSION__";
 import { openBookEditor } from "../books/book-editor.js?v=__VERSION__";
-import { findSeries, seriesBooks, seriesBooksByName, simple } from "../books/series-lookup.js?v=__VERSION__";
+import { findSeries, seriesOf, simple } from "../books/series-lookup.js?v=__VERSION__";
 
 
 const content =
@@ -243,20 +243,14 @@ async function fillFromCatalogue() {
                 const probe =
                     series.ordered.find((book) => book.author) || series.ordered[0];
 
-                const found =
-                    await findSeries({ title: probe.title, author: probe.author || "" });
-
                 // Linked as a series in the catalogue, or only noted on
                 // the editions (looked up by the name the catalogue
-                // found, or else the name the reader typed).
-                let books =
-                    found?.key ? await seriesBooks(found.key, { author: probe.author || "" }) : [];
+                // found, or else the name the reader typed), with
+                // books other readers shared filling the gaps.
+                const { books, name } =
+                    await seriesOf({ title: probe.title, author: probe.author || "", series: series.name });
 
-                if (!books.length) {
-                    books = await seriesBooksByName(found?.name || series.name, { author: probe.author || "" });
-                }
-
-                catalogue.set(series.key, books.length ? { books, name: found?.name || series.name } : "none");
+                catalogue.set(series.key, books.length ? { books, name: name || series.name } : "none");
 
             }
 

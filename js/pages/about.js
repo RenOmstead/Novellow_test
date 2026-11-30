@@ -17,6 +17,7 @@ import { currentUserId } from "../core/store.js?v=__VERSION__";
 import { html, render, formatDate, plural } from "../core/helpers.js?v=__VERSION__";
 import { art, loader, toast, toastError, confirmDialog, withBusy } from "../core/ui.js?v=__VERSION__";
 import { helpSection, wireHelp } from "./about-help.js?v=__VERSION__";
+import { loadShared, sharedSection, wireShared } from "./about-shared.js?v=__VERSION__";
 
 
 const content =
@@ -426,6 +427,8 @@ function renderPage() {
 
         ${inboxSection()}
 
+        ${team ? sharedSection() : ""}
+
         <div class="about-grid">
 
             <div class="about-column">
@@ -503,6 +506,10 @@ async function refresh() {
 
         inbox = team ? await loadInbox() : [];
 
+        if (team) {
+            await loadShared();
+        }
+
     }
 
     catch (error) {
@@ -533,8 +540,9 @@ async function start() {
         await refresh();
 
         // The link in a note's email goes straight to the inbox;
-        // #help goes to the questions and answers.
-        if (location.hash === "#inbox" || location.hash === "#help") {
+        // #help goes to the questions and answers; #shared-books
+        // and #covers-to-do to the shared books lists.
+        if (["#inbox", "#help", "#shared-books", "#covers-to-do"].includes(location.hash)) {
             document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: "start" });
         }
 
@@ -547,6 +555,8 @@ async function start() {
     }
 
     wireHelp(content);
+
+    wireShared(content, renderPage);
 
     content.addEventListener("submit", async (event) => {
 
